@@ -1,0 +1,25 @@
+name: Wrong explanation
+description: A difference is explained wrongly, or a run fails to balance
+labels: [reconciliation]
+body:
+  - type: textarea
+    id: files
+    attributes:
+      label: Smallest files that show it
+      description: Invented data only. Never paste real orders, payments or bank lines
+    validations:
+      required: true
+  - type: textarea
+    id: shown
+    attributes:
+      label: What paisa-match reported
+      description: Exception type, amount and sentence, or the error message
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What it should report
+      description: And why, to the paisa
+    validations:
+      required: true

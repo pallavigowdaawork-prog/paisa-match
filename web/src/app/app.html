@@ -1,0 +1,162 @@
+<a class="skip" href="#entries" (click)="jump($event)">Skip to the entries</a>
+<div class="cover" [style.--digits]="digits()">
+  <header class="title">
+    <h1>paisa-match</h1>
+    <p>Your orders, the payment gateway's report and the bank statement, side by side. Every paisa that differs is written down, and you rule it off once you have checked it.</p>
+    <div class="slip">
+      @if (runs().length) {
+        <label>Period
+          <select (change)="choose($any($event.target))">
+            @for (r of runs(); track r.id) {
+              <option [value]="r.id" [selected]="r.id === run()?.id">{{ short(r) }}</option>
+            }
+          </select>
+        </label>
+      }
+      <details>
+        <summary>Bring in another period</summary>
+        <form (submit)="upload($event, form)" #form>
+          <label>Orders <input type="file" name="orders" accept=".csv" required></label>
+          <label>Gateway report <input type="file" name="gateway" accept=".csv" required></label>
+          <label>Bank statement <input type="file" name="bank" accept=".csv" required></label>
+          <button>Reconcile these files</button>
+          <button type="button" class="plain" (click)="loadSample()">or open the synthetic sample</button>
+        </form>
+      </details>
+    </div>
+  </header>
+
+  @if (error()) {
+    <p class="error" role="alert"><strong>That did not work.</strong> {{ error() }}</p>
+  }
+
+  @if (run(); as r) {
+    <p class="tally">
+      @if (r.label.includes('Sample')) { <span class="sample">Sample data, made up by the generator; none of it is real.</span> }
+      @if (!tally().total) { {{ r.comparisons[0].left + r.comparisons[0].right + r.comparisons[1].right ? 'The three totals agree to the paisa. Nothing to rule off.' : 'These files have no rows, so there is nothing to match.' }} }
+      @else { {{ n(tally().total) }} {{ tally().total === 1 ? 'entry' : 'entries' }}: {{ n(tally().left) }} left to rule off{{ tally().ruled ? ', ' + n(tally().ruled) + ' ruled off' : '' }}. @if (tally().look) { {{ n(tally().look) }} of them {{ tally().look === 1 ? 'moves' : 'move' }} no money and only {{ tally().look === 1 ? 'needs' : 'need' }} a look. } }
+    </p>
+
+    @if (gaps().some((g) => !g.adds)) {
+      <p class="error" role="alert"><strong>The steps do not add up to the gap.</strong> A figure on this page is wrong, so do not rely on it. Please report this with a small invented example, not your real files.</p>
+    }
+    <section class="book" [class.busy]="loading()" aria-label="Two statements: orders to gateway, and gateway to bank">
+      <article class="page left">
+        <h2>Orders to gateway</h2>
+        <ng-container *ngTemplateOutlet="total; context: { name: 'Orders', amt: r.comparisons[0].left, g: gaps()[0], at: r.comparisons[0].left, rule: '' }"></ng-container>
+        <ng-container *ngTemplateOutlet="rows; context: { g: gaps()[0] }"></ng-container>
+        <ng-container *ngTemplateOutlet="total; context: { name: 'Gateway payments', amt: r.comparisons[0].right, g: gaps()[0], at: r.comparisons[0].right, rule: gaps()[0].open.length ? 'sub' : 'close' }"></ng-container>
+        <ng-container *ngTemplateOutlet="note; context: { g: gaps()[0] }"></ng-container>
+        <div class="line"></div>
+        <h3>Fees and GST: charged against expected</h3>
+        <ng-container *ngTemplateOutlet="total; context: { name: 'Charged', amt: r.comparisons[2].left, g: gaps()[2], at: r.comparisons[2].left, rule: '' }"></ng-container>
+        <ng-container *ngTemplateOutlet="rows; context: { g: gaps()[2] }"></ng-container>
+        <ng-container *ngTemplateOutlet="total; context: { name: 'Expected', amt: r.comparisons[2].right, g: gaps()[2], at: r.comparisons[2].right, rule: gaps()[2].open.length ? 'sub' : 'close' }"></ng-container>
+        <ng-container *ngTemplateOutlet="note; context: { g: gaps()[2] }"></ng-container>
+      </article>
+
+      <article class="page right">
+        <h2>Gateway to bank</h2>
+        <div class="line total"><span class="what">Gateway payments</span><span class="strip"></span><span class="money">{{ money(r.comparisons[0].right) }}</span></div>
+        <div class="line total"><span class="what">less fees and GST</span><span class="strip"></span><span class="money">{{ money(-r.comparisons[2].left) }}</span></div>
+        <div class="line total"><span class="what">less refunds</span><span class="strip"></span><span class="money">{{ money(-refunds()) }}</span></div>
+        <ng-container *ngTemplateOutlet="total; context: { name: 'Paid out', amt: r.comparisons[1].left, g: gaps()[1], at: r.comparisons[1].left, rule: 'sub' }"></ng-container>
+        <ng-container *ngTemplateOutlet="rows; context: { g: gaps()[1] }"></ng-container>
+        <ng-container *ngTemplateOutlet="total; context: { name: 'Bank credits', amt: r.comparisons[1].right, g: gaps()[1], at: r.comparisons[1].right, rule: gaps()[1].open.length ? 'sub' : 'close' }"></ng-container>
+        <ng-container *ngTemplateOutlet="note; context: { g: gaps()[1] }"></ng-container>
+        @if (look().length) {
+          <div class="line"></div>
+          <h3>Moves no money, needs a look</h3>
+          <ng-container *ngTemplateOutlet="rows; context: { g: { steps: look() } }"></ng-container>
+        }
+      </article>
+    </section>
+
+    <section class="ledger" aria-label="Entries">
+      <h2 id="entries" tabindex="-1">Entries</h2>
+      <div class="tools">
+        <div role="group" aria-label="Show">
+          @for (s of [['all', 'All'], ['open', 'Left'], ['ruled', 'Ruled off']]; track s[0]) {
+            <button type="button" [attr.aria-pressed]="status() === s[0]" (click)="setStatus(s[0])">{{ s[1] }}</button>
+          }
+        </div>
+        @if (kind()) { <span>Only: {{ label(kind()) }} <button type="button" class="plain" (click)="pick(kind())">show all kinds</button></span> }
+      </div>
+
+      <div class="heads" aria-hidden="true"><span>What happened</span><span>Orders to gateway</span><span>Gateway to bank</span><span>Fees: charged to expected</span><span></span></div>
+      <ol class="lines">
+        @for (e of shown().slice(0, shownCount()); track e.id) {
+          <li [class.ruled]="!isOpen(e)">
+            <div class="said">
+              <p>{{ say(e.explanation) }}</p>
+              <p class="refs">{{ label(e.kind) }} / {{ e.rows.join(', ') }}</p>
+              @if (e.resolvedAt) {
+                <p class="stamp">Ruled off by {{ e.resolvedBy }}, {{ when(e.resolvedAt) }}.
+                  <span [class.clamp]="!longNotes().includes(e.id)">{{ e.note }}</span>
+                  @if ((e.note ?? '').length > 160) { <button type="button" class="plain" (click)="toggleNote(e.id)">{{ longNotes().includes(e.id) ? 'less' : 'read all' }}</button> }
+                </p>
+              }
+            </div>
+            @for (m of moves(e); track $index) {
+              <span class="amt" [class.zero]="m === 0" [attr.data-label]="sides[$index][0] + ' to ' + sides[$index][1]">{{ m === 0 ? '\u2013' : money(m, true) }}</span>
+            }
+            <div class="act">
+              @if (isOpen(e)) {
+                <button type="button" [id]="'act-' + e.id" (click)="openRule(e.id, false)" [attr.aria-expanded]="ruling()?.id === e.id">Rule off</button>
+              } @else {
+                <button type="button" class="plain" [id]="'act-' + e.id" (click)="undo(e)">Undo</button>
+              }
+            </div>
+            @if (ruling()?.id === e.id) {
+              <form class="rule" (submit)="send($event, e)" (keydown.escape)="ruling.set(null)">
+                <label>Your name, kept on this browser <input name="who" [value]="name()" maxlength="100" required autocomplete="name"></label>
+                @if (!ruling()!.undo) {
+                  <label class="why">Why is this fine? Up to 1,000 characters.<textarea name="note" maxlength="1000" rows="3" required></textarea></label>
+                }
+                <button>{{ ruling()!.undo ? 'Undo the ruling off' : 'Rule off' }}</button>
+                <button type="button" class="plain" (click)="ruling.set(null)">Cancel</button>
+              </form>
+            }
+          </li>
+        } @empty {
+          <li class="none">{{ r.exceptions.length ? 'No entries match this filter.' : 'No entries.' }}
+            @if (r.exceptions.length) { <button type="button" class="plain" (click)="clear()">Show everything</button> }</li>
+        }
+      </ol>
+      @if (shown().length > shownCount()) {
+        <button type="button" class="more" (click)="shownCount.set(shownCount() + 200)">Show 200 more ({{ n(shown().length - shownCount()) }} not shown)</button>
+      }
+    </section>
+  } @else if (loading()) {
+    <p class="tally">Opening the book...</p>
+  }
+</div>
+
+<ng-template #total let-name="name" let-amt="amt" let-g="g" let-at="at" let-rule="rule">
+  <div class="line total">
+    <span class="what">{{ name }}</span>
+    <span class="strip" aria-hidden="true">@if (g.steps.length) { <i class="tick" [style.left.%]="x(g, at)"></i> }</span>
+    <span class="money" [class.sub]="rule" [class.close]="rule === 'close'">{{ money(amt) }}</span>
+  </div>
+</ng-template>
+
+<ng-template #rows let-g="g">
+  @for (s of g.steps; track s.kind) {
+    <button type="button" class="line step" [class.done]="!s.open" [attr.aria-pressed]="kind() === s.kind" (click)="pick(s.kind)"
+            [title]="label(s.kind) + ': ' + n(s.open) + ' left, ' + n(s.count - s.open) + ' ruled off'">
+      <span class="what"><span class="nm">{{ label(s.kind) }}</span>
+        @if (s.open) {&ngsp;<b>{{ n(s.open) }} left</b> } @else { <i class="check"></i> }
+        @if (s.open && s.open < s.count) { &ngsp;<small>{{ n(s.count - s.open) }} ruled off</small> }</span>
+      <span class="strip" aria-hidden="true">@if (s.move) { <i class="bar" [class.open]="s.open" [style.left.%]="x(g, s.move > 0 ? s.from : s.to)" [style.width.%]="x(g, s.move > 0 ? s.to : s.from) - x(g, s.move > 0 ? s.from : s.to)"></i> }</span>
+      <span class="money">{{ s.move ? money(s.move, true) : '\u2013' }}</span>
+    </button>
+  }
+</ng-template>
+
+<ng-template #note let-g="g">
+  <p class="line note" [class.owed]="g.open.length">
+    @if (g.totals[0] === g.totals[1]) { {{ g.names[0] }} and {{ g.names[1] }} agree to the paisa. }
+    @else { {{ g.names[g.totals[0] > g.totals[1] ? 0 : 1] }} {{ be(g.names[g.totals[0] > g.totals[1] ? 0 : 1]) }} higher than {{ g.names[g.totals[0] > g.totals[1] ? 1 : 0] }} by {{ money(g.totals[0] > g.totals[1] ? g.totals[0] - g.totals[1] : g.totals[1] - g.totals[0]) }}. }
+    {{ g.open.length ? n(g.open.length) + ' left.' : g.entries ? 'All ruled off.' : 'Nothing to rule off.' }}
+  </p>
+</ng-template>

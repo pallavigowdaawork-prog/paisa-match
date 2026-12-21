@@ -1,0 +1,27 @@
+@font-face { font-family: Hind; font-weight: 400; src: url('/fonts/hind-latin-400-normal.woff2') format('woff2'); font-display: swap; }
+@font-face { font-family: Hind; font-weight: 600; src: url('/fonts/hind-latin-600-normal.woff2') format('woff2'); font-display: swap; }
+@font-face { font-family: Hind; font-weight: 700; src: url('/fonts/hind-latin-700-normal.woff2') format('woff2'); font-display: swap; }
+@font-face { font-family: 'IBM Plex Mono'; font-weight: 400; src: url('/fonts/ibm-plex-mono-latin-400-normal.woff2') format('woff2'); font-display: swap; }
+@font-face { font-family: 'IBM Plex Mono'; font-weight: 600; src: url('/fonts/ibm-plex-mono-latin-600-normal.woff2') format('woff2'); font-display: swap; }
+
+:root {
+  color-scheme: light dark;
+  --cloth: #7a1518; --cloth-dark: #5e0f12; --stitch: #ffffff; --on-cloth: #fff1ee;
+  --paper: #fdfdfb; --ink: #14213d; --muted: #4a5670; --rule: #d3dbea; --red: #b3261e; --redrule: #c9605a; --wash: #e9eef8;
+  --hover: rgb(20 33 61 / .05); --select: rgb(20 33 61 / .09);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --cloth: #3b0d10; --cloth-dark: #260709; --stitch: #cdbfba; --on-cloth: #f0dcd6;
+    --paper: #bdb6a7; --ink: #1d1b18; --muted: #433f38; --rule: #a39c8d; --red: #82150f; --redrule: #8c3f37; --wash: #cdc7b9;
+    --hover: rgb(255 255 255 / .18); --select: rgb(255 255 255 / .3);
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--cloth); color: var(--ink); font: 400 1.0625rem/1.5 Hind, sans-serif; }
+button, input, select, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.cover :focus-visible { box-shadow: 0 0 0 2px var(--paper); }
+.skip { position: absolute; left: .5rem; top: -4rem; background: var(--paper); padding: .6rem 1rem; z-index: 2; }
+.skip:focus { top: .5rem; }
+@media (prefers-reduced-motion: no-preference) { .bar { transition: width .2s ease, left .2s ease; } }
